@@ -89,7 +89,7 @@ def run(matches_by_comp, existing, db, today):
     by_ext = {f["ext_id"]: f for f in existing if f.get("ext_id")}
     by_pair = {(f["league"], f["home"], f["away"]): f for f in existing}
     by_id = {f["id"]: f for f in existing}
-    added = scored = moved = 0
+    added = scored = moved = linked = 0
     for comp, matches in matches_by_comp.items():
         league = COMPS[comp]
         for m in matches:
@@ -109,7 +109,7 @@ def run(matches_by_comp, existing, db, today):
                 db.insert(row); added += 1
                 continue
             ch = {}
-            if cur.get("ext_id") != r["ext_id"]: ch["ext_id"] = r["ext_id"]
+            if cur.get("ext_id") != r["ext_id"]: ch["ext_id"] = r["ext_id"]; linked += 1
             if r["home_score"] is not None and (cur.get("home_score"), cur.get("away_score")) != (r["home_score"], r["away_score"]):
                 ch.update(home_score=r["home_score"], away_score=r["away_score"]); scored += 1
                 print(f'= {cur["home"]} {r["home_score"]}-{r["away_score"]} {cur["away"]}')
@@ -120,7 +120,7 @@ def run(matches_by_comp, existing, db, today):
             if ch:
                 ch["updated_at"] = datetime.now(timezone.utc).isoformat()
                 db.patch(cur["id"], ch)
-    print(f"Done: {added} fixtures added, {scored} scores filled, {moved} date/time changes.")
+    print(f"Done: {added} fixtures added, {scored} scores filled, {moved} date/time changes, {linked} existing fixtures matched up.")
     return added, scored, moved
 
 def main():
@@ -133,6 +133,9 @@ def main():
     existing = db.all()
     windows = [(today - timedelta(days=back), today), (today + timedelta(days=1), today + timedelta(days=ahead))]
     matches = {c: [m for a, b in windows for m in fd_matches(c, a, b, tok)] for c in COMPS}
+    for c, ms in matches.items():
+        mine = [m for m in ms if c == "PL" or TEAM in (team_name(m["homeTeam"].get("name")), team_name(m["awayTeam"].get("name")))]
+        print(f"{COMPS[c]}: {len(ms)} matches from football-data.org ({len(mine)} relevant)")
     run(matches, existing, db, today)
 
 if __name__ == "__main__":
