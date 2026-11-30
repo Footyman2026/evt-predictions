@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethan v Trevor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1"></script>
+<script src="config.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: matchday banter between two mates, but tidy enough to trust the numbers
+   IDEA: an old ground's scoreboard over a pools coupon
+   PICTURE: the scoreboard itself, both totals huge, on a pitch-green band with mown stripes
+   COLOUR and TYPE: pitch green dominant, chalk white support, red accent; Barlow Condensed numerals, Barlow text
+   LAYOUT: scoreboard band, sticky tabs, fixture cards grouped by matchday with hanging kick-off times */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f5f1,#0c1411);--card:light-dark(#fff,#15201b);--ink:light-dark(#121a16,#eef2ee);
+  --mute:light-dark(#5b6660,#93a199);--line:light-dark(#dfe3dc,#26332c);
+  --pitch:#0f4a33;--pitch2:#125a3e;--chalk:#f6f7f2;--red:#d7262e;--gold:#e8b931;
+  --in:light-dark(#f4f5f1,#0f1814)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.num,h1,h2,.tab,.time{font-family:"Barlow Condensed",Barlow,sans-serif}
+.board{background:repeating-linear-gradient(90deg,var(--pitch) 0 70px,var(--pitch2) 70px 140px);color:var(--chalk);padding:clamp(22px,4vw,44px) max(5vw,16px) 28px}
+.board-in{max-width:980px;margin:0 auto}
+h1{margin:0 0 4px;font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:800;letter-spacing:.01em}
+.sub{margin:0 0 20px;opacity:.85;font-size:15px}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch;background:#0a0f0d;border:3px solid #2b3a33;border-radius:10px;padding:16px clamp(12px,3vw,28px);box-shadow:0 10px 0 rgba(0,0,0,.25)}
+.side{text-align:center}
+.side .nm{font-family:"Barlow Condensed";font-weight:700;font-size:clamp(20px,3.4vw,28px);text-transform:uppercase;letter-spacing:.04em;color:#fff}
+.side .pts{font-family:"Barlow Condensed";font-weight:800;font-size:clamp(64px,13vw,120px);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(232,185,49,.35)}
+.side .det{font-size:14px;color:#b9c4be}
+.side.lead .nm::after{content:" ▲";color:var(--red);font-size:.7em}
+.vs{align-self:center;font-family:"Barlow Condensed";font-weight:700;font-size:22px;color:#6f7d76}
+.rule{margin:14px 0 0;font-size:14px;opacity:.85}
+.me{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;font-size:15px}
+.me button{font:600 16px Barlow;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--chalk);background:transparent;color:var(--chalk);cursor:pointer}
+.me button[aria-pressed=true]{background:var(--chalk);color:var(--pitch)}
+.login{margin-top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;max-width:460px;background:rgba(0,0,0,.25);padding:14px;border-radius:10px}
+.login label{font-size:15px}.login input{font:16px Barlow;min-height:44px;padding:0 10px;border-radius:6px;border:0;background:#fff;color:#121a16}
+.lbtn{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.lbtn button{font:600 16px Barlow;min-height:44px;padding:0 16px;border-radius:8px;border:0;cursor:pointer;background:var(--gold);color:#2a1f00}
+.lbtn .ghost,#signup{background:transparent;color:var(--chalk);border:2px solid rgba(255,255,255,.5)}
+.login[hidden]{display:none}.lmsg{grid-column:1/-1;margin:0;font-size:14px}.lmsg:empty{display:none}
+.adm{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:8px;background:light-dark(#fff7dd,#2b2410);font-size:14px}
+.adm input{width:52px;min-height:40px;font:700 18px "Barlow Condensed";text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--in);color:var(--ink)}
+.adm button,.addfx button{font:600 15px Barlow;min-height:40px;padding:0 14px;border-radius:8px;border:0;background:var(--pitch);color:var(--chalk);cursor:pointer}
+.addfx{margin:34px 0 0;padding:16px;border:1px dashed var(--line);border-radius:10px}
+.addfx h3{margin:0 0 10px;font:700 20px "Barlow Condensed";text-transform:uppercase}
+.addfx form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.addfx label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.addfx input,.addfx select{font:16px Barlow;min-height:44px;padding:0 10px;border-radius:6px;border:2px solid var(--line);background:var(--in);color:var(--ink)}
+@media(max-width:600px){.adm{grid-column:1}}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{max-width:980px;margin:0 auto;display:flex;gap:4px;padding:0 max(5vw,16px);overflow-x:auto}
+.tab{flex:none;font-size:20px;font-weight:700;min-height:48px;padding:0 14px;border:0;background:none;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+main{max-width:980px;margin:0 auto;padding:20px max(5vw,16px) 60px}
+.status{padding:14px 16px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--mute);margin-bottom:16px}
+.status:empty{display:none}
+h2{font-size:22px;font-weight:700;margin:26px 0 10px;text-transform:uppercase;letter-spacing:.03em}
+.fx{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.time{font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.lg{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;padding:2px 7px;border-radius:4px;background:light-dark(#e9ecef,#22302a);color:var(--mute)}
+.lg.ch{background:light-dark(#fbe3e4,#3a1a1c);color:light-dark(#a51b22,#ff9ea2)}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;font-weight:600;font-size:17px}
+.teams .h{text-align:right}
+.res{font-family:"Barlow Condensed";font-weight:800;font-size:26px;background:var(--pitch);color:var(--chalk);border-radius:6px;padding:0 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.res.v{background:none;color:var(--mute);font-size:18px}
+.picks{grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.pk{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pk b{font-weight:600;min-width:52px}
+.pk input{width:52px;min-height:44px;font:700 20px "Barlow Condensed";text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--in);color:var(--ink)}
+.pk input:focus{outline:3px solid var(--gold);outline-offset:1px}
+.pk .sc{font:700 22px "Barlow Condensed";font-variant-numeric:tabular-nums}
+.pk .hid,.pk .none{color:var(--mute);font-size:14px}
+.badge{margin-left:auto;font:700 14px Barlow;padding:3px 9px;border-radius:999px;background:light-dark(#eceeea,#26332c);color:var(--mute);white-space:nowrap}
+.badge.p3{background:var(--gold);color:#2a1f00}.badge.p1{background:light-dark(#d5ecdd,#1d4a33);color:light-dark(#0f4a33,#9fe0b8)}
+.saved{font-size:13px;color:var(--mute)}
+.empty{color:var(--mute);padding:24px 0}
+.segs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 8px}
+.sg{font:600 16px Barlow;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.sg[aria-pressed=true]{background:var(--pitch);border-color:var(--pitch);color:var(--chalk)}
+.tnote{color:var(--mute);font-size:15px;margin:6px 0 14px;max-width:68ch}.tnote.small{font-size:13px;margin-top:10px}
+.scroll{overflow-x:auto}
+.lt{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums;min-width:560px}
+.lt th,.lt td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.lt th{font:700 14px "Barlow Condensed";text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:light-dark(#eef0ea,#1b2822)}
+.lt .tm{text-align:left;font-weight:600;white-space:normal;min-width:150px}
+.lt .ps{text-align:center;width:36px;font-weight:700}
+.lt .pt{font-weight:800;font-family:"Barlow Condensed";font-size:18px}
+.lt tr.top td:first-child{box-shadow:inset 4px 0 0 var(--gold)}.lt tr.rel td:first-child{box-shadow:inset 4px 0 0 var(--red)}
+.lt .rl{color:var(--mute)}.lt .up{color:light-dark(#1f7a52,#4cc38a);font-weight:700}.lt .dn{color:var(--red);font-weight:700}.lt .eq{color:var(--gold);font-weight:700}
+.wkbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:30px 0 4px;padding:14px 16px;border-radius:10px;background:var(--pitch);color:var(--chalk)}
+.wkbar h2{margin:0;color:var(--chalk)}
+.wst{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ws{font-size:13px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.14)}
+.ws.on{background:var(--gold);color:#2a1f00;font-weight:600}
+.wkbar button{font:600 16px Barlow;min-height:44px;padding:0 16px;border-radius:8px;border:0;cursor:pointer}
+.wkbar .go{background:var(--gold);color:#2a1f00}.wkbar .no{background:transparent;color:var(--chalk);border:2px solid rgba(255,255,255,.5)}
+.wkbar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.cf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:560px}.cf span{flex:1 1 240px;font-size:15px}
+.done{font-weight:600;font-size:15px}
+.lk{font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+.charts{max-width:980px;margin:0 auto;padding:24px max(5vw,16px) 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.chart h3{margin:0 0 2px;font:700 20px "Barlow Condensed";text-transform:uppercase;letter-spacing:.03em}
+.key{display:flex;gap:14px;font-size:14px;color:var(--mute);margin-bottom:6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+:root{--cE:#d7262e;--cT:light-dark(#1f7a52,#4cc38a)}
+@media(max-width:700px){.charts{grid-template-columns:1fr}}
+@media(max-width:600px){.fx{grid-template-columns:1fr}.picks{grid-column:1;grid-template-columns:1fr}.fx .when{display:flex;gap:10px;align-items:baseline;margin-bottom:8px}.teams{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.side .pts{transition:color .4s}}
+</style>
+</head>
+<body>
+<header class="board"><div class="board-in">
+  <h1>Ethan v Trevor</h1>
+  <p class="sub">Premier League and Boro score predictions</p>
+  <div class="score" aria-live="polite">
+    <div class="side" id="sE"><div class="nm">Ethan</div><div class="pts num" id="tE">0</div><div class="det" id="dE">–</div></div>
+    <div class="vs">v</div>
+    <div class="side" id="sT"><div class="nm">Trevor</div><div class="pts num" id="tT">0</div><div class="det" id="dT">–</div></div>
+  </div>
+  <p class="rule">3 points for the exact score, 1 for the right result (home win, draw or away win). Enter your picks, then submit the week: that locks them for good and shows you the other player's once they've submitted too. Anything not submitted locks at kick-off.</p>
+  <div class="me" id="acct"></div>
+  <form class="login" id="login" hidden>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="email" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+    <div class="lbtn"><button type="submit" id="signin">Sign in</button><button type="button" id="signup">Create account</button><button type="button" class="ghost" id="lcancel">Cancel</button></div>
+    <p class="lmsg" id="lmsg" role="status"></p>
+  </form>
+</div></header>
+<section class="charts" aria-label="Points charts">
+  <div class="chart"><h3>Points per week</h3><div class="key"><span><i style="background:var(--cE)"></i>Ethan</span><span><i style="background:var(--cT)"></i>Trevor</span></div><div class="fig" id="fWeek"></div></div>
+  <div class="chart"><h3>Running total</h3><div class="key"><span><i style="background:var(--cE)"></i>Ethan</span><span><i style="background:var(--cT)"></i>Trevor</span></div><div class="fig" id="fCum"></div></div>
+</section>
+<nav><div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="t-up" data-v="up" aria-selected="true">Upcoming</button>
+  <button class="tab" role="tab" id="t-res" data-v="res" aria-selected="false">Results</button>
+  <button class="tab" role="tab" id="t-tab" data-v="tab" aria-selected="false">League table</button>
+</div></nav>
+<main>
+  <div class="status" id="status">Loading fixtures…</div>
+  <div id="list"></div>
+</main>
+<script>
+{
+const P={ethan:"Ethan",trevor:"Trevor"};
+let me=null,isAdmin=false,view="up",fixtures=[],preds={},locks={},db=null,canWrite=true,confirmWk=null;
+const H2V={"#results":"res","#table":"tab"},V2H={up:"#upcoming",res:"#results",tab:"#table"};
+view=H2V[location.hash]||"up";let tblWho="actual";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ko=f=>new Date(`${f.date}T${f.time||"12:00"}:00`);
+const started=f=>Date.now()>=ko(f).getTime();
+const hasScore=f=>Number.isFinite(f.hs)&&Number.isFinite(f.as);
+const pick=(fid,w)=>{const p=preds[`${fid}--${w}`];return p&&Number.isFinite(p.h)&&Number.isFinite(p.a)?p:null};
+const pts=(f,p,w)=>{if(w&&f.ovr&&Number.isFinite(f.ovr[w])&&hasScore(f))return f.ovr[w];if(!hasScore(f)||!p)return null;if(p.h===f.hs&&p.a===f.as)return 3;return Math.sign(p.h-p.a)===Math.sign(f.hs-f.as)?1:0};
+const weekOf=date=>{const d=new Date(date+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)};
+const other=w=>w==="ethan"?"trevor":"ethan";
+const locked=(wk,w)=>!!locks[`${wk}--${w}`];
+const dayName=d=>new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+
+function totals(){
+  for(const w of ["ethan","trevor"]){
+    let t=0,ex=0,rs=0;
+    for(const f of fixtures){const s=pts(f,pick(f.id,w),w);if(s===3){t+=3;ex++}else if(s===1){t++;rs++}}
+    const k=w==="ethan"?"E":"T";
+    $("#t"+k).textContent=t;$("#d"+k).textContent=`${ex} exact · ${rs} results`;
+    $("#s"+k).dataset.t=t;
+  }
+  const e=+$("#sE").dataset.t,t=+$("#sT").dataset.t;
+  $("#sE").classList.toggle("lead",e>t);$("#sT").classList.toggle("lead",t>e);
+  drawCharts();
+}
+
+/* weeks run Monday to Sunday, matching the Sunday-night update */
+function weekly(){
+  const m=new Map();
+  for(const f of fixtures){
+    if(!hasScore(f))continue;
+    const k=weekOf(f.date);
+    if(!m.has(k))m.set(k,{k,E:0,T:0});
+    const w=m.get(k);w.E+=pts(f,pick(f.id,"ethan"),"ethan")||0;w.T+=pts(f,pick(f.id,"trevor"),"trevor")||0;
+  }
+  const arr=[...m.values()].sort((a,b)=>a.k.localeCompare(b.k));
+  let cE=0,cT=0;for(const w of arr){cE+=w.E;cT+=w.T;w.cE=cE;w.cT=cT;
+    w.lab=new Date(w.k+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
+  return arr;
+}
+const axis=(W,H,L,B,max,small)=>{const step=max<=6?1:max<=12?2:max<=30?5:10;let s="";
+  for(let v=0;v<=max;v+=step){const y=H-B-(v/max)*(H-B-10);s+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`}
+  return s};
+function drawWeek(){
+  const s=$("#fWeek"),W=s.clientWidth,H=s.clientHeight,data=weekly();
+  if(!data.length){s.innerHTML=`<div class="none">No results yet</div>`;return}
+  const L=28,B=24,small=W<420,max=Math.max(3,...data.map(w=>Math.max(w.E,w.T)));
+  const top=max+(max<=6?0:1),gw=(W-L)/data.length,bw=Math.min(28,gw*0.34);
+  let g=axis(W,H,L,B,top,small);
+  data.forEach((w,i)=>{const cx=L+gw*i+gw/2,y=v=>H-B-(v/top)*(H-B-10);
+    for(const [v,c,dx] of [[w.E,"var(--cE)",-bw-1],[w.T,"var(--cT)",1]]){
+      g+=`<rect x="${cx+dx}" y="${y(v)}" width="${bw}" height="${H-B-y(v)}" rx="3" fill="${c}"><title>${v} pts</title></rect>`;
+      if(v>0)g+=`<text x="${cx+dx+bw/2}" y="${y(v)-4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${v}</text>`}
+    if(i%Math.max(1,Math.ceil(data.length/(small?4:7)))===0)g+=`<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">w/c ${esc(w.lab)}</text>`});
+  s.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Points per week">${g}</svg>`;
+}
+function drawCum(){
+  const s=$("#fCum"),W=s.clientWidth,H=s.clientHeight,data=weekly();
+  if(!data.length){s.innerHTML=`<div class="none">No results yet</div>`;return}
+  const L=28,B=24,R=14,small=W<420,raw=Math.max(3,...data.map(w=>Math.max(w.cE,w.cT)));
+  const step=raw<=6?1:raw<=12?2:raw<=30?5:10,top=Math.ceil(raw/step)*step;
+  const n=data.length,x=i=>n===1?(L+W-R)/2:L+8+(i/(n-1))*(W-L-R-16),y=v=>H-B-(v/top)*(H-B-10);
+  let g=axis(W,H,L,B,top,small);
+  for(const [key,c] of [["cE","var(--cE)"],["cT","var(--cT)"]]){
+    g+=`<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" points="${data.map((w,i)=>x(i)+","+y(w[key])).join(" ")}"/>`;
+    data.forEach((w,i)=>{g+=`<circle cx="${x(i)}" cy="${y(w[key])}" r="4.5" fill="${c}" stroke="var(--card)" stroke-width="2"><title>${w[key]} pts</title></circle>`});
+    const last=data[n-1];g+=`<text x="${x(n-1)}" y="${y(last[key])-9}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${last[key]}</text>`;
+  }
+  const ls=Math.max(1,Math.ceil(n/(small?4:7)));data.forEach((w,i)=>{if((i%ls===0&&n-1-i>=ls/2)||i===n-1)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(w.lab)}</text>`});
+  s.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total of points">${g}</svg>`;
+}
+function drawCharts(){drawWeek();drawCum()}
+const chartRO=new ResizeObserver(()=>drawCharts());chartRO.observe($("#fWeek"));chartRO.observe($("#fCum"));
+
+function pickHtml(f,w){
+  const p=pick(f.id,w),s=pts(f,p,w),mine=w===me,open=!started(f)&&!hasScore(f),wk=weekOf(f.date);
+  const lockedW=locked(wk,w),seeOther=!open||(me&&locked(wk,me));
+  let body;
+  if(mine&&open&&canWrite&&!lockedW){
+    const raw=preds[`${f.id}--${w}`]||{};
+    body=`<input inputmode="numeric" maxlength="2" aria-label="${P[w]} ${esc(f.home)} goals" data-f="${esc(f.id)}" data-s="h" value="${Number.isFinite(raw.h)?raw.h:""}"><span>–</span><input inputmode="numeric" maxlength="2" aria-label="${P[w]} ${esc(f.away)} goals" data-f="${esc(f.id)}" data-s="a" value="${Number.isFinite(raw.a)?raw.a:""}"><span class="saved" id="sv-${esc(f.id)}"></span>`;
+  }else if(!mine&&open&&!seeOther)body=`<span class="hid">${lockedW?"Submitted · submit yours to see it":"Hidden until you submit yours"}</span>`;
+  else if(!mine&&open&&!lockedW)body=`<span class="hid">Not submitted yet</span>`;
+  else if(!p)body=`<span class="none">No pick</span>`;
+  else body=`<span class="sc">${p.h}–${p.a}</span>${open&&lockedW?`<span class="lk">Locked</span>`:""}`;
+  const b=s===null?"":`<span class="badge p${s}">${s} pt${s===1?"":"s"}</span>`;
+  return `<div class="pk"><b>${P[w]}</b>${body}${b}</div>`;
+}
+
+function leagueTable(score){
+  const t=new Map(),row=n=>{if(!t.has(n))t.set(n,{n,p:0,w:0,d:0,l:0,gf:0,ga:0});return t.get(n)};
+  for(const f of fixtures){
+    if(f.league!=="Premier League")continue;
+    row(f.home);row(f.away);
+    if(!hasScore(f))continue;
+    const s=score(f);if(!s)continue;
+    for(const [n,gf,ga] of [[f.home,s[0],s[1]],[f.away,s[1],s[0]]]){
+      const r=row(n);r.p++;r.gf+=gf;r.ga+=ga;if(gf>ga)r.w++;else if(gf===ga)r.d++;else r.l++}
+  }
+  return [...t.values()].map(r=>({...r,gd:r.gf-r.ga,pts:r.w*3+r.d}))
+    .sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.n.localeCompare(b.n));
+}
+function renderTable(){
+  const actual=leagueTable(f=>[f.hs,f.as]),apos=new Map(actual.map((r,i)=>[r.n,i+1]));
+  const who=tblWho,rows=who==="actual"?actual:leagueTable(f=>{const p=pick(f.id,who);return p?[p.h,p.a]:null});
+  let spot=0;rows.forEach((r,i)=>{if(apos.get(r.n)===i+1)spot++});
+  const played=fixtures.filter(f=>f.league==="Premier League"&&hasScore(f)).length;
+  const intro=who==="actual"
+    ?`Built from the ${played} Premier League results on this site, so it moves on every time the Sunday update adds scores.`
+    :`The table if every played Premier League game had finished exactly as ${P[who]} predicted. ${spot} of ${rows.length} teams are in their real position.`;
+  const seg=["actual","ethan","trevor"].map(k=>`<button type="button" class="sg" data-tbl="${k}" aria-pressed="${k===who}">${k==="actual"?"Actual table":P[k]+"'s table"}</button>`).join("");
+  const head=`<tr><th>#</th><th class="tm">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th>${who==="actual"?"":"<th>Real</th>"}</tr>`;
+  const body=rows.map((r,i)=>{const pos=i+1,a=apos.get(r.n),d=a-pos;
+    const cls=pos<=4?"top":pos>=rows.length-2?"rel":"";
+    const real=who==="actual"?"":`<td class="rl">${a}${d===0?` <span class="eq">✓</span>`:` <span class="${d>0?"up":"dn"}">${d>0?"▲":"▼"}${Math.abs(d)}</span>`}</td>`;
+    return `<tr class="${cls}"><td class="ps">${pos}</td><td class="tm">${esc(r.n)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}</td><td>${r.ga}</td><td>${r.gd>0?"+":""}${r.gd}</td><td class="pt">${r.pts}</td>${real}</tr>`}).join("");
+  $("#list").innerHTML=`<div class="segs" role="group" aria-label="Which table">${seg}</div><p class="tnote">${esc(intro)}</p>
+    <div class="scroll"><table class="lt"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    <p class="tnote small">Gold edge: top four. Red edge: bottom three.${who==="actual"?"":" Real = the team's actual position; ▲ means "+P[who]+" has them higher than they really are, ▼ lower."}</p>`;
+  totals();
+}
+$("#list").addEventListener("click",e=>{const b=e.target.closest("[data-tbl]");if(b){tblWho=b.dataset.tbl;renderTable()}});
+
+function render(){
+  if(view==="tab")return renderTable();
+  const res=view==="res";
+  let list=fixtures.filter(f=>res?hasScore(f):!hasScore(f));
+  list.sort((a,b)=>ko(a)-ko(b)||a.home.localeCompare(b.home));
+  if(res)list.reverse();
+  const groups=[];let lastWk=null;
+  for(const f of list){const wk=weekOf(f.date);if(!res&&wk!==lastWk){groups.push({wk});lastWk=wk}
+    const g=groups[groups.length-1];if(g&&g.d===f.date)g.items.push(f);else groups.push({d:f.date,items:[f]})}
+  $("#list").innerHTML=groups.length?groups.map(g=>g.wk?weekBar(g.wk):`<h2>${esc(dayName(g.d))}</h2>`+g.items.map(f=>`
+    <article class="fx">
+      <div class="when"><div class="time">${esc(f.time||"TBC")}</div><span class="lg${f.league==="Premier League"?"":" ch"}">${esc(f.league)}</span></div>
+      <div>
+        <div class="teams"><span class="h">${esc(f.home)}</span>${hasScore(f)?`<span class="res">${f.hs}–${f.as}</span>`:`<span class="res v">v</span>`}<span>${esc(f.away)}</span></div>
+      </div>
+      <div class="picks">${pickHtml(f,"ethan")}${pickHtml(f,"trevor")}</div>
+      ${isAdmin&&started(f)&&!hasScore(f)?`<div class="adm"><span>Enter final score</span><input inputmode="numeric" maxlength="2" aria-label="${esc(f.home)} goals" data-sc="${esc(f.id)}" data-s="h"><span>–</span><input inputmode="numeric" maxlength="2" aria-label="${esc(f.away)} goals" data-sc="${esc(f.id)}" data-s="a"><button type="button" data-savescore="${esc(f.id)}">Save score</button></div>`:""}
+    </article>`).join("")).join(""):`<p class="empty">${res?"No results yet.":"No upcoming fixtures yet – new ones are added every Sunday night."}</p>`;
+  if(!res&&isAdmin)$("#list").insertAdjacentHTML("beforeend",`<section class="addfx"><h3>Add a fixture</h3><p class="tnote">The weekly update adds Premier League and Championship games by itself. Use this for Boro cup games, or anything it misses.</p>
+    <form id="addfx"><label>Date<input type="date" name="d" required></label><label>Kick-off (UK)<input type="time" name="t"></label>
+    <label>Competition<select name="l"><option>FA Cup</option><option>Carabao Cup</option><option>Championship</option><option>Premier League</option><option>Other</option></select></label>
+    <label>Home team<input name="h" required></label><label>Away team<input name="a" required></label><button type="submit">Add fixture</button></form></section>`);
+  totals();
+}
+
+function weekBar(wk){
+  const fx=fixtures.filter(f=>weekOf(f.date)===wk&&!hasScore(f)),openFx=fx.filter(f=>!started(f));
+  const lab=new Date(wk+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long"});
+  const st=w=>`<span class="ws${locked(wk,w)?" on":""}">${P[w]}: ${locked(wk,w)?"submitted":"not submitted"}</span>`;
+  let act="";
+  if(me&&canWrite&&!locked(wk,me)&&openFx.length){
+    const n=openFx.filter(f=>pick(f.id,me)).length;
+    act=confirmWk===wk
+      ?`<div class="cf"><span>Lock in ${n} of ${openFx.length} picks? You won't be able to change them.${n<openFx.length?" Games without a pick score 0.":""}</span><button class="go" data-lock="${esc(wk)}">Lock in</button><button class="no" data-cancel>Cancel</button></div>`
+      :`<button class="go" data-ask="${esc(wk)}">Submit my picks &amp; view ${P[other(me)]}'s</button>`;
+  }else if(me&&locked(wk,me))act=`<span class="done">Your picks are locked in</span>`;
+  return `<div class="wkbar"><div><h2>Week of ${esc(lab)}</h2><div class="wst">${st("ethan")}${st("trevor")}</div></div>${act}</div>`;
+}
+async function lockWeek(wk){
+  const ids=[...new Set([...document.querySelectorAll("input[data-f]")].map(i=>i.dataset.f))].filter(id=>{const f=fixtures.find(x=>x.id===id);return f&&weekOf(f.date)===wk});
+  for(const id of ids)await save(id);
+  const {error}=await db.from("locks").insert({week:wk,who:me});
+  if(error&&error.code!=="23505")$("#status").textContent="Couldn't lock your picks – try again.";else confirmWk=null;
+  await load();
+}
+$("#list").addEventListener("click",e=>{
+  const a=e.target.closest("[data-ask]"),l=e.target.closest("[data-lock]"),c=e.target.closest("[data-cancel]");
+  if(a){confirmWk=a.dataset.ask;render()}else if(c){confirmWk=null;render()}else if(l){l.disabled=true;lockWeek(l.dataset.lock)}
+});
+const pending={};
+async function save(fid){
+  const inp=[...document.querySelectorAll(`input[data-f="${CSS.escape(fid)}"]`)];
+  const v={};for(const i of inp)v[i.dataset.s]=i.value.trim();
+  const sv=document.getElementById("sv-"+fid);
+  if(v.h===""||v.a===""){if(sv)sv.textContent="";return}
+  const h=+v.h,a=+v.a;
+  if(!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0){if(sv)sv.textContent="Numbers only";return}
+  const f=fixtures.find(x=>x.id===fid);if(!f||started(f)){if(sv)sv.textContent="Kicked off – locked";return}
+  if(locked(weekOf(f.date),me)){if(sv)sv.textContent="Locked";return}
+  const old=pick(fid,me);if(old&&old.h===h&&old.a===a)return;
+  if(pending[fid])return;pending[fid]=1;
+  if(sv)sv.textContent="Saving…";
+  const {error}=await db.from("preds").upsert({fixture_id:fid,who:me,h,a,updated_at:new Date().toISOString()},{onConflict:"fixture_id,who"});
+  if(error){if(sv)sv.textContent="Couldn't save – it may have kicked off or been locked"}
+  else{preds[`${fid}--${me}`]={h,a};if(sv)sv.textContent="Saved ✓"}
+  delete pending[fid];
+}
+$("#list").addEventListener("change",e=>{const i=e.target.closest("input[data-f]");if(i)save(i.dataset.f)});
+$("#list").addEventListener("input",e=>{const i=e.target.closest("input[data-f]");if(i){i.value=i.value.replace(/\D/g,"");if(i.dataset.s==="h"&&i.value)i.nextElementSibling?.nextElementSibling?.focus()}});
+
+
+function setView(v){view=v;document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));
+  try{history.replaceState(null,"",V2H[v])}catch(e){}render()}
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>setView(t.dataset.v)));
+document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===view));
+window.addEventListener("hashchange",()=>setView(H2V[location.hash]||"up"));
+render();
+
+/* ---------- Supabase ---------- */
+const st=$("#status"),cfg=window.EVT_CONFIG||{};
+const toFx=r=>({id:r.id,date:r.match_date,time:r.kick_off||"",league:r.league,home:r.home,away:r.away,
+  hs:r.home_score??undefined,as:r.away_score??undefined,ovr:{ethan:r.ovr_ethan??undefined,trevor:r.ovr_trevor??undefined}});
+async function load(){
+  const [f,p,l]=await Promise.all([
+    db.from("fixtures").select("*").order("match_date").limit(2000),
+    db.from("preds").select("fixture_id,who,h,a").limit(5000),
+    db.from("locks").select("week,who")]);
+  if(f.error){st.textContent="Couldn't load fixtures – check config.js and your internet connection.";return}
+  fixtures=f.data.map(toFx);
+  const m={};for(const r of p.data||[])m[`${r.fixture_id}--${r.who}`]={h:r.h,a:r.a};preds=m;
+  const k={};for(const r of l.data||[])k[`${r.week}--${r.who}`]=true;locks=k;
+  st.textContent=me?"":"Sign in to enter your picks. Anyone with the link can view.";
+  const a=document.activeElement;if(a&&a.matches("input[data-f],input[data-sc],.addfx *"))return totals();
+  render();
+}
+function acct(session){
+  const box=$("#acct");
+  if(session&&me)box.innerHTML=`<span>Signed in as <b>${esc(P[me])}</b>${isAdmin?" (admin)":""}</span><button type="button" id="signout">Sign out</button>`;
+  else if(session)box.innerHTML=`<span>Signed in as ${esc(session.user.email)}, but that email isn't Ethan's or Trevor's in the players list.</span><button type="button" id="signout">Sign out</button>`;
+  else box.innerHTML=`<button type="button" id="showlogin">Sign in</button>`;
+}
+async function whoAmI(session){
+  me=null;isAdmin=false;
+  if(session){const {data}=await db.rpc("me");if(data&&data[0]){me=data[0].who;isAdmin=!!data[0].is_admin}}
+  acct(session);await load();
+}
+$("#acct").addEventListener("click",async e=>{
+  if(e.target.id==="showlogin"){$("#login").hidden=false;$("#em").focus()}
+  if(e.target.id==="signout"){await db.auth.signOut()}
+});
+$("#lcancel").addEventListener("click",()=>{$("#login").hidden=true});
+$("#login").addEventListener("submit",async e=>{e.preventDefault();
+  $("#lmsg").textContent="Signing in…";
+  const {error}=await db.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+  if(error)$("#lmsg").textContent="That didn't work: "+error.message;else{$("#lmsg").textContent="";$("#login").hidden=true}});
+$("#signup").addEventListener("click",async()=>{
+  if(!$("#login").reportValidity())return;
+  $("#lmsg").textContent="Creating account…";
+  const {data,error}=await db.auth.signUp({email:$("#em").value.trim(),password:$("#pw").value,options:{emailRedirectTo:location.origin+location.pathname}});
+  $("#lmsg").textContent=error?"That didn't work: "+error.message:(data.session?"Account created – you're signed in.":"Account created. Check your email for the confirmation link, then sign in here.")});
+
+$("#list").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-savescore]");if(!b)return;
+  const id=b.dataset.savescore,v={};
+  document.querySelectorAll(`input[data-sc="${CSS.escape(id)}"]`).forEach(i=>v[i.dataset.s]=i.value.trim());
+  if(!/^\d+$/.test(v.h||"")||!/^\d+$/.test(v.a||""))return;
+  b.disabled=true;const {error}=await db.from("fixtures").update({home_score:+v.h,away_score:+v.a,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){b.disabled=false;b.textContent="Couldn't save"}else load();
+});
+$("#list").addEventListener("input",e=>{const i=e.target.closest("input[data-sc]");if(i)i.value=i.value.replace(/\D/g,"")});
+$("#list").addEventListener("submit",async e=>{
+  if(e.target.id!=="addfx")return;e.preventDefault();
+  const fd=new FormData(e.target),d=fd.get("d"),t=fd.get("t")||null,hm=fd.get("h").trim(),aw=fd.get("a").trim();
+  const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const {error}=await db.from("fixtures").insert({id:`${d}-${slug(hm)}-${slug(aw)}`,match_date:d,kick_off:t,league:fd.get("l"),home:hm,away:aw});
+  if(error)alertBox("Couldn't add it: "+error.message);else{e.target.reset();load()}
+});
+function alertBox(msg){st.textContent=msg;st.scrollIntoView({block:"nearest"})}
+
+if(!window.supabase||!cfg.url||!cfg.anonKey||cfg.url.includes("YOUR-PROJECT")){
+  st.textContent="Almost there: put your Supabase URL and publishable key in config.js (see the setup guide).";
+}else{
+  db=window.supabase.createClient(cfg.url,cfg.anonKey);
+  db.auth.getSession().then(({data})=>whoAmI(data.session));
+  db.auth.onAuthStateChange((ev,session)=>{if(ev==="SIGNED_IN"||ev==="SIGNED_OUT")whoAmI(session)});
+  setInterval(()=>{if(document.visibilityState==="visible")load()},60000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
+}
+}
+</script>
+</body>
